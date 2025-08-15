@@ -1,0 +1,81 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User{
+  id    String  @id   @default(cuid())
+  fullName  String
+  email     String  @unique
+  password  String?
+  company   String    @default("")
+  accountVerified Boolean   @default(false)
+  verificationLink  String? @unique
+  createdAt DateTime  @default(now())
+  //Relations
+  postedJobs    Job[] @relation("jobPoster")
+  appliedJobs   Job[] @relation("jobApplicants")
+  teamMemberships TeamMember[]
+}
+model Team{
+  id  String  @id @default(cuid())
+  name  String
+  description String?
+  createdAt   DateTime  @default(now())
+  members TeamMember[]
+
+}
+model TeamMember{
+  id  String  @id @default(uuid())
+  userId  String
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId String
+  team  Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  role  TeamRole  @default(VIEWER)
+  joinedAt  DateTime  @default(now())
+  @@unique([userId, teamId])
+}
+model Job{
+  id    String    @id @default(uuid())
+  title String
+  description   String
+  location  String
+  salaryRange String
+  requirements  String[]
+  cultureFit  String
+  videoQuestions  String
+  screenMode  JobScreen @default(RESUME)
+  autobackfill  Boolean @default(false)
+  ghostReviewer Boolean @default(false)
+  outreachAi    Boolean @default(false)
+  messagingPreference Boolean @default(false)
+  interviewMode String
+  posterId  String
+  poster  User  @relation("jobPoster", fields: [posterId], references: [id])
+  applicants  User[]  @relation("jobApplicants")
+  status   JobStatus  @default(HIRING)
+}
+enum JobScreen{
+  RESUME  @map("Resume Only")
+  WITHVIDEO @map("Resume + Video")
+  AI  @map("AI-Powered")
+}
+enum JobStatus{
+  HIRING  @map("HIRING")
+  CLOSED  @map("CLOSED")
+}
+enum TeamRole{
+  ADMIN
+  RECRUITER
+  VIEWER
+}
