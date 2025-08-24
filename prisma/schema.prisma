@@ -23,9 +23,16 @@ model User{
   verificationLink  String? @unique
   createdAt DateTime  @default(now())
   //Relations
+  createdInterviews   Interview[] @relation("scheduler")
+  scheduledInterviews Interview[] @relation("participant")
+  conversations Conversation[]  @relation("conversations")
+  messages    Message[]
   postedJobs    Job[] @relation("jobPoster")
   appliedJobs   Job[] @relation("jobApplicants")
   teamMemberships TeamMember[]
+  callInitiated     Call[]  @relation("Caller")
+  callReceieved Call[] @relation("Recipient")
+  feedbacks Feedback[]
 }
 model Team{
   id  String  @id @default(cuid())
@@ -70,6 +77,59 @@ enum JobScreen{
   WITHVIDEO @map("Resume + Video")
   AI  @map("AI-Powered")
 }
+model Conversation{
+  id  String    @id   @default(uuid())
+  participantIds String[]
+  participants  User[] @relation("conversations")
+  messages      Message[]
+}
+model Message{
+  id  String  @id   @default(uuid())
+  senderId  String
+  conversationId  String
+  conversation  Conversation  @relation(fields: [conversationId], references: [id])
+  sender        User  @relation(fields: [senderId], references: [id])
+  content   String
+  isRead    Boolean @default(false)
+  createdAt DateTime @default(now())
+}
+model Interview{
+  id  String  @id @default(cuid())
+  type  String
+  date  DateTime
+  time  DateTime
+  duration  String
+  title   String
+  description String
+  instructions  String?
+  aiInterviewer Boolean @default(false)
+  schedulerId String  @unique
+  participantId String  @unique
+  calls  Call[]
+  scheduler User  @relation("scheduler", fields: [schedulerId], references: [id]) 
+  participant User   @relation("participant", fields: [participantId], references: [id])
+createdAt DateTime  @default(now())
+}
+model Call{
+ id          String   @id @default(uuid())
+  callerId    String
+  caller      User     @relation("Caller", fields: [callerId], references: [id])
+  recipientId String
+  recipient   User     @relation("Recipient", fields: [recipientId], references: [id])
+  offer       String?
+  answer      String?
+  iceCandidates String[]
+  interviewId String  
+  interview Interview @relation(fields: [interviewId],references: [id])
+  status      CallStatus @default(PENDING)
+  createdAt   DateTime @default(now())
+}
+model Feedback{
+  id  String  @id   @default(uuid())
+  message String
+  userId  String
+  user  User  @relation(fields: [userId],references: [id], onDelete: Cascade )
+}
 enum JobStatus{
   HIRING  @map("HIRING")
   CLOSED  @map("CLOSED")
@@ -78,4 +138,10 @@ enum TeamRole{
   ADMIN
   RECRUITER
   VIEWER
+}
+enum CallStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  ENDED
 }
