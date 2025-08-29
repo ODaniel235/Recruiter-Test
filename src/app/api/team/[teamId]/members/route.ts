@@ -1,18 +1,23 @@
 // app/api/teams/[teamId]/members/route.ts
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
 import db from "@/utils/db";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
 export async function POST(
   request: Request,
   { params }: { params: { teamId: string } }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const session = await auth.api.getSession({ headers: await headers() });
+    console.log(session);
+    if (!session) {
+      return NextResponse.json(
+        { error: "Please login to proceed" },
+        { status: 401 }
+      );
     }
-
-    const teamId = params.teamId;
+    const userId = session.user.id;
+    const teamId = await params.teamId;
     const { email, role } = await request.json();
 
     const requesterMembership = await db.teamMember.findFirst({
@@ -36,25 +41,37 @@ export async function POST(
         { status: 404 }
       );
     }
-    if (!userExists.accountVerified) {
+    if (!userExists.emailVerified) {
       return NextResponse.json({
         error: "User with email has not verified their account",
       });
     }
-    const teamMember = await db.teamMember.create({
+    const team = await db.team.update({
+      where: { id: teamId },
       data: {
-        userId: userExists.id,
-        teamId,
-        role,
+        members: {
+          create: {
+            user: {
+              connect: {
+                id: userExists.id,
+              },
+            },
+            role,
+          },
+        },
       },
       include: {
-        user: true,
-        team: true,
+        members: {
+          include: {
+            team: true,
+            user: true,
+          },
+        },
       },
     });
 
     return NextResponse.json(
-      { message: "Team member added", success: true, payload: { teamMember } },
+      { message: "Team member added", success: true, payload: { team } },
       { status: 201 }
     );
   } catch (error) {
@@ -71,12 +88,16 @@ export async function DELETE(
   { params }: { params: { teamId: string } }
 ) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const session = await auth.api.getSession({ headers: await headers() });
+    console.log(session);
+    if (!session) {
+      return NextResponse.json(
+        { error: "Please login to proceed" },
+        { status: 401 }
+      );
     }
-
-    const teamId = params.teamId;
+    const userId = session.user.id;
+    const teamId = await params.teamId;
     const { memberId } = await request.json();
 
     const requesterMembership = await db.teamMember.findFirst({
@@ -104,12 +125,9 @@ export async function DELETE(
       );
     }
 
-    const targetMembership = await db.teamMember.findUnique({
+    const targetMembership = await db.teamMember.findFirst({
       where: {
-        userId_teamId: {
-          userId: memberId,
-          teamId,
-        },
+        AND: [{ teamId, userId: memberId }],
       },
     });
 
@@ -135,15 +153,16 @@ export async function DELETE(
       }
     }
 
-    await db.teamMember.delete({
-      where: {
-        userId_teamId: {
-          userId: memberId,
-          teamId,
+    await db.team.update({
+      where: { id: teamId },
+      data: {
+        members: {
+          delete: {
+            userId: memberId,
+          },
         },
       },
     });
-
     return NextResponse.json(
       { success: true, message: "Member removed successfully" },
       { status: 200 }

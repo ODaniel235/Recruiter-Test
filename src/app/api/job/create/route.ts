@@ -1,22 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
+
 import db from "@/utils/db";
-export default async function handler(req: NextRequest, res: NextResponse) {
+import { auth } from "@/lib/auth";
+import { headers } from "next/headers";
+export async function POST(req: NextRequest, res: NextResponse) {
   try {
-    const session = await auth();
-    if (!session?.user) {
+    const session = await auth.api.getSession({ headers: await headers() });
+    console.log(session);
+    if (!session) {
       return NextResponse.json(
-        { error: "Please login to post jobs" },
+        { error: "Please login to proceed" },
         { status: 401 }
       );
     }
     const userId = session.user.id;
-    if (!userId) {
-      return NextResponse.json(
-        { error: "Could not retrieve user id" },
-        { status: 401 }
-      );
-    }
     console.info("current User Id: ", userId);
     const {
       title,

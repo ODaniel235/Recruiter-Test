@@ -1,15 +1,20 @@
 // app/api/teams/route.ts
 import { NextResponse } from "next/server";
-import { auth } from "@/auth";
 import db from "@/utils/db";
+import { headers } from "next/headers";
+import { auth } from "@/lib/auth";
 
 export async function POST(request: Request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const session = await auth.api.getSession({ headers: await headers() });
+    console.log(session);
+    if (!session) {
+      return NextResponse.json(
+        { error: "Please login to proceed" },
+        { status: 401 }
+      );
     }
-
+    const userId = session.user.id;
     const { name, description } = await request.json();
 
     const newTeam = await db.team.create({
